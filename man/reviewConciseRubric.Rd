@@ -36,7 +36,7 @@ concise rubric CSV in the condition directory is used.}
 \item{additionalInformation}{Optional override for the resolved additional information text.}
 
 \item{llmClient}{LLM client used for the review. Defaults to the config's
-\code{llmReasoning} settings (or the built-in o3 defaults).}
+\code{llmReasoning} settings (or the built-in Gemini defaults).}
 
 \item{promptDir}{Optional prompt folder override for \code{reviewConciseRubric.txt} and
 \code{consolidateConciseRubricReview.txt}. When \code{NULL}, the config's \code{promptDir} is used,

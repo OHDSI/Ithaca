@@ -331,7 +331,7 @@ ithLookupReviewCriteria <- function(rubric, ruleId, conciseRubric, column = "cri
 #' @param dxCriteria Optional override for the resolved diagnostic criteria text.
 #' @param additionalInformation Optional override for the resolved additional information text.
 #' @param llmClient LLM client used for the review. Defaults to the config's
-#'   `llmReasoning` settings (or the built-in o3 defaults).
+#'   `llmReasoning` settings (or the built-in Gemini defaults).
 #' @param promptDir Optional prompt folder override for `reviewConciseRubric.txt` and
 #'   `consolidateConciseRubricReview.txt`. When `NULL`, the config's `promptDir` is used,
 #'   otherwise the package prompts.

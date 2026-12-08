@@ -180,8 +180,8 @@ test_that("the shipped template is valid and loads", {
 
   expect_true(length(config$conditionSpecs) >= 1L)
   expect_true(length(config$dxCriteria) >= 1L)
-  expect_equal(config$llmReasoning$model, "o3")
-  expect_equal(config$llmNonReasoning$apiArgs$seed, 1234)
+  expect_equal(config$llmReasoning$model, "gemini-3.8-flash")
+  expect_equal(config$llmNonReasoning$credentials, "GENAI_GEMINI_KEY")
 })
 
 test_that("a missing config file explains where R looked", {

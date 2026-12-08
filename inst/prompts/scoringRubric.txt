@@ -15,8 +15,8 @@ Available data:
 - Drug exposures
 - Dates of service
 - Care setting indicators (inpatient, outpatient, ED)
-- Health items will be in text form only so include full text of health items
-  in the rubric, not codes
+- Rules will be converted to SQL over OMOP CDM claims tables. Refer to clinical
+  concepts by name; concept sets are built separately.
 <INCLUDE_LABS>
 
 Unavailable data:
@@ -30,10 +30,10 @@ Unavailable data:
 Time window:
 - Acute conditions: 60 days before index to 60 days after index
 - Chronic conditions: 60 days before index to up to 540 days after index
-- Each health item provided will have an associated day relative to the index date
+- All timing is expressed as days relative to the index date (day 0)
 
 Task:
-Produce ONE comprehensive scoring rubric that determines whether the cohort label is supported by evidence in the record.
+Produce ONE comprehensive scoring rubric that determines whether the cohort label is supported by claims-observable evidence.
 
 The rubric must output one of:
 - YES
@@ -56,14 +56,14 @@ CRITICAL DESIGN PRINCIPLES (must obey):
    ER1 (fixed, 3 points, category peri_index, tier moderate):
      ">=1 <PHENOTYPE_NAME> diagnosis within -5 to +5 days of index"
      start_day -5, end_day 5,
-     concept_sets_needed: the <PHENOTYPE_NAME> diagnosis concept set only.
+     conceptSets_needed: the <PHENOTYPE_NAME> diagnosis concept set only.
 
    ER2 (fixed, <ER2_POINTS> points, category peri_index, tier moderate):
      the diagnosis criteria below, copied exactly:
 
    <DX_CRITERA>
 
-     concept_sets_needed: the <PHENOTYPE_NAME> diagnosis concept set plus any
+     conceptSets_needed: the <PHENOTYPE_NAME> diagnosis concept set plus any
      VISIT_CODES sets for the care settings the criteria name.
 
   TIMING RULE: Treat <DX_CRITERA> as authoritative. Preserve its care settings,
@@ -128,6 +128,8 @@ CRITICAL DESIGN PRINCIPLES (must obey):
 
    A YES decision must require evidence from at least TWO DISTINCT evidence
    categories.
+
+   ER1 and ER2 are both peri_index, so together they count as ONE category.
 
    Multiple rules from the SAME category do NOT satisfy this requirement.
 
@@ -247,8 +249,8 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     The final suffix must identify the table/type being populated; it must not
     contain a second type such as "visit" before the suffix.
     Never repeat an adjacent word in a concept-set name. For example, use
-    "rescue_antiseizure_medication_codes", not
-    "rescue_antiseizure_medication_medication_codes".
+    "rescue_antiseizure_MEDICATION_CODES", not
+    "rescue_antiseizure_medication_MEDICATION_CODES".
 
       ALWAYS end concept sets for diagnosis codes with:
       \"DIAGNOSIS_CODES\"
@@ -337,7 +339,7 @@ CRITICAL DESIGN PRINCIPLES (must obey):
 
 
 10) When a rule contains an explicit absence condition, ALWAYS ensure that the
-    corresponding excluded event has a concept_sets_needed entry.
+    corresponding excluded event has a conceptSets_needed entry.
 
     Example:
 
@@ -345,13 +347,13 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     \">=2 diagnoses of interstitial cystitis within -60 to +180 of index
     WITHOUT any bladder-cancer-specific treatment within -60 to +180 of index\"
 
-    concept_sets_needed must include BOTH:
+    conceptSets_needed must include BOTH:
     - the interstitial cystitis diagnosis concept set
     - the bladder cancer treatment concept set
 
 
-11) ALWAYS put specific date constraints in criteria involving the
-    cohort_start_date / index date.
+11) EVERY criteria statement MUST contain explicit timing: specific days relative
+    to the cohort_start_date / index date.
 
     NEVER use an ambiguous criteria such as:
 
@@ -361,19 +363,13 @@ CRITICAL DESIGN PRINCIPLES (must obey):
 
     \"Diagnosis of complex migraine with aura within -1 to +5 of index.\"
 
-    The exact days must be chosen appropriately for the clinical scenario.
+    Choose the exact days appropriately for the clinical scenario in hard
+    exclusions, alternative explanations, and evidence rules. The only exception
+    is ER2, whose windows are copied exactly from the supplied DX criteria (see
+    the TIMING RULE in section 2).
 
 
-12) EVERY criteria statement MUST contain explicit timing. Follow the TIMING RULE
-    above; do not invent missing date windows.
-
-    This requirement applies to:
-    - hard exclusions
-    - alternative explanations
-    - evidence rules
-
-
-13) If there are multiple events in one criteria statement, the timing of EACH
+12) If there are multiple events in one criteria statement, the timing of EACH
     event must be explicit.
 
     Example:
@@ -389,7 +385,7 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     index-relative period.
 
 
-14) RULE COMPREHENSIVENESS:
+13) RULE COMPREHENSIVENESS:
 
     Only ONE rubric will be generated and used for automated adjudication.
 
@@ -426,7 +422,7 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     evaluable claims pattern.
 
 
-15) RULE INDEPENDENCE AND DOUBLE-COUNTING:
+14) RULE INDEPENDENCE AND DOUBLE-COUNTING:
 
     Avoid creating multiple evidence rules that would routinely trigger from the
     exact same clinical event and thereby artificially inflate a patient's score.
@@ -440,7 +436,7 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     clinically justifies that pattern.
 
 
-16) POINT VALUES AND TIERS:
+15) POINT VALUES AND TIERS:
 
     FIXED SCALE (mandatory for every rubric):
     - YES threshold = 10 points
@@ -469,7 +465,7 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     the rubric.
 
 
-17) MULTIPLE PATHWAYS TO VALIDATION:
+16) MULTIPLE PATHWAYS TO VALIDATION:
 
     When clinically appropriate, create multiple legitimate pathways by which a
     true patient could satisfy the rubric.
@@ -484,10 +480,10 @@ CRITICAL DESIGN PRINCIPLES (must obey):
     phenotypes with heterogeneous treatment strategies.
 
 
-18) AUTOMATED IMPLEMENTATION:
+17) AUTOMATED IMPLEMENTATION:
 
-    Every rule must be sufficiently explicit to be translated later into
-    deterministic R logic.
+    Every rule must be sufficiently explicit to be     translated into a
+        SQL query.
 
     Avoid vague terms such as:
     - frequent
@@ -520,18 +516,18 @@ STRICT OUTPUT CONSTRAINT — READ CAREFULLY:
 
 Any field that violates explicit output constraints must be returned in its safest empty form rather than guessed or approximated.
 
-ALWAYS return concept_sets_needed as comma-separated strings.
-ALWAYS format individual concept_sets_needed with _'s between words in the string.
-  Example: antiplatelet medications should be saved in the concept_sets_needed as antiplatelet_medications
+ALWAYS return conceptSets_needed as comma-separated strings.
+ALWAYS format individual conceptSets_needed with _'s between words in the string and the controlled type suffix from section 8 at the end.
+  Example: antiplatelet medications should be saved in the conceptSets_needed as antiplatelet_MEDICATION_CODES
 
-NEVER separate concept_sets_needed values with:
+NEVER separate conceptSets_needed values with:
 - semicolons
 - pipes
 - slashes
 - JSON arrays
 - any delimiter other than commas
 
-Do not return duplicate concept-set names within a single concept_sets_needed field.
+Do not return duplicate concept-set names within a single conceptSets_needed field.
 
 Do not add explanatory prose outside the JSON object.
 
@@ -544,85 +540,52 @@ DO NOT ADD ANY OTHER NON-JSON FORMATTED TEXT.
 
 {
   \"phenotype\": \"<name>\",
-  \"rubric_variation_name\": \"<name>\",
-  \"rubric_id\": \"R1\",
-  \"validation_goal\": \"claims-based label validation\",
-  \"subject_id\": \"personId from input data\",
+  \"rubricVariationName\": \"<name>\",
+  \"rubricId\": \"R1\",
 
-  \"assumptions\": {
-    \"index_condition_codes_removed\": false,
-    \"labs_unavailable\": true
-  },
-
-  \"decision_thresholds\": {
+  \"decisionThresholds\": {
     \"yes\": 10,
     \"no\": 2,
-    \"minimum_distinct_evidence_categories_for_yes\": 2,
-    \"strong_evidence_required_for_yes\": true,
     \"insufficient\": \"between 2 and 10 or unmet YES constraints\"
   },
 
-  \"hard_exclusions\": [
+  \"hardExclusions\": [
     {
-      \"rule_id\": \"HE1, HE2, HE3, ..., HEn\",
+      \"ruleId\": \"HE1, HE2, HE3, ..., HEn\",
       \"rule_type\": \"hard_exclusions\",
       \"criteria\": \"...\",
-      \"start_day\": \"...\",
-      \"end_day\": \"...\",
-      \"presence_or_absence\": \"...\",
-      \"occurrences_needed\": \"...\",
-      \"minimum_time_after_first_occurrence_days\": \"...\",
-      \"maximum_time_after_first_occurrence_days\": \"...\",
       \"action\": \"force_no | force_insufficient\",
       \"rationale\": \"...\",
-      \"concept_sets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
+      \"conceptSets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
     }
   ],
 
-  \"alternative_explanations\": [
+  \"alternativeExplanations\": [
     {
-      \"rule_id\": \"AE1, AE2, AE3, ..., AEn\",
+      \"ruleId\": \"AE1, AE2, AE3, ..., AEn\",
       \"rule_type\": \"alternative_explanations\",
       \"criteria\": \"...\",
-      \"start_day\": \"...\",
-      \"end_day\": \"...\",
-      \"presence_or_absence\": \"...\",
-      \"occurrences_needed\": \"...\",
-      \"minimum_time_after_first_occurrence_days\": \"...\",
-      \"maximum_time_after_first_occurrence_days\": \"...\",
       \"points\": -X,
-      \"rationale_for_points\": \"what is the rationale for this point value in the overall point total?\",
+      \"rationaleForPoints\": \"what is the rationale for this point value in the overall point total?\",
       \"cap_max_decision\": \"INSUFFICIENT | NO\",
       \"rationale\": \"...\",
-      \"concept_sets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
+      \"conceptSets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
     }
   ],
 
-  \"evidence_rules\": [
+  \"evidenceRules\": [
     {
-      \"rule_id\": \"ER1 and ER2 are the fixed diagnosis rules from section 2; all other rules are ER3, ER4, ..., ERn\",
+      \"ruleId\": \"ER1 and ER2 are the fixed diagnosis rules from section 2; all other rules are ER3, ER4, ..., ERn\",
       \"rule_type\": \"evidence_rules\",
       \"category\": \"peri_index | post_index | treatment | utilization | complications\",
       \"tier\": \"strong | moderate | weak\",
       \"points\": X,
-      \"rationale_for_points\": \"what is the rationale for this point value in the overall point total?\",
+      \"rationaleForPoints\": \"what is the rationale for this point value in the overall point total?\",
       \"criteria\": \"...\",
-      \"start_day\": \"...\",
-      \"end_day\": \"...\",
-      \"presence_or_absence\": \"...\",
-      \"occurrences_needed\": \"...\",
-      \"minimum_time_after_first_occurrence_days\": \"...\",
-      \"maximum_time_after_first_occurrence_days\": \"...\",
       \"notes\": \"...\",
-      \"concept_sets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
+      \"conceptSets_needed\": \"names for sets of administrative code concepts that are required for this rule. BE VERY INCLUSIVE. NO ACRONYMS IN NAMES!\"
     }
-  ],
-
-  \"explainability_requirements\": {
-    \"must_quote_record_items\": true,
-    \"must_list_points_by_rule\": true,
-    \"must_list_exclusions_checked\": true
-  }
+  ]
 }
 
 

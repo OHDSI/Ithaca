@@ -203,9 +203,7 @@ For Databricks `general.cdm` usage, set environment variables:
 
 For LLM and embedding clients, set:
 
-- `GENAI_O3_ENDPOINT`
-- `GENAI_GPT4O_ENDPOINT`
-- `GENAI_API_GPT4_KEY`
+- `GENAI_GEMINI_KEY`
 - `GENAI_EMBED_ENDPOINT`
 - `GENAI_API_EMBED_KEY`
 
@@ -1386,7 +1384,8 @@ console note; rule IDs never change once assigned (see the concise CSV edit sect
 against the latest concise rubric (it must exist and be an evidence rule) and prints the
 rule's criteria and old -> new points. The report records `adjustableRuleId`,
 `dxRuleScoreOverride`, and `dxRuleScoreAdjustment` columns. Each report row also has
-`conditionName`, `testCondition`, and `reportStatus` (`ok`; `empty` when the phenotype cohort
+`conditionName`, `testCondition`, `zeroOccurrencePenalty` (points subtracted by the condition's
+fixed AE1 rule in its latest concise rubric; `NA` if no rubric is found), and `reportStatus` (`ok`; `empty` when the phenotype cohort
 has no analyzable results; or `error: <message>`). Rows that are not `ok` keep the identifying
 columns and leave every metric `NA`, and the run continues with the next cohort.
 Subject-sample and date-mismatch files are always written to the database scoring

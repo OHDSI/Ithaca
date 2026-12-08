@@ -2,11 +2,11 @@ rubricListInput <- list()
 
 rubricListInput[[1]] <- "RUBRIC — COMPREHENSIVE MULTI-DOMAIN CLAIMS LABEL VALIDATION
 
-<RUBRIC_VARIATION_NAME>:
+RUBRIC NAME:
 
 Comprehensive_MultiDomainClaimsValidation
 
-<RUBRIC_ID>
+RUBRIC ID:
 
 R1
 
@@ -303,7 +303,7 @@ DECISION THRESHOLDS:
 
 AUTOMATED IMPLEMENTATION:
 
-- Every rule must be sufficiently explicit to translate directly into deterministic R logic.
+- Every rule must be sufficiently explicit to translate directly into a SQL query.
 
 - Avoid vague terms such as:
   frequent,

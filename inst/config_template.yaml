@@ -44,22 +44,13 @@ general:
     # worker runs one job (a condition or database) through its own connection, so the warehouse
     # must allow this many concurrent jobs
     cohortGeneration: 1
-  # Azure OpenAI reasoning client; endpointEnvVar/apiKeyEnvVar name environment variables
+  # Gemini clients; credentials names the environment variable holding the API key
   llmReasoning:
-    model: o3
-    endpointEnvVar: GENAI_O3_ENDPOINT
-    apiKeyEnvVar: GENAI_API_GPT4_KEY
-    apiVersion: 2024-12-01-preview
-  # Azure OpenAI non-reasoning client; apiArgs are passed to the chat API
+    model: gemini-3.8-flash
+    credentials: GENAI_GEMINI_KEY
   llmNonReasoning:
-    model: gpt-4o
-    endpointEnvVar: GENAI_GPT4O_ENDPOINT
-    apiKeyEnvVar: GENAI_API_GPT4_KEY
-    apiVersion: 2023-03-15-preview
-    apiArgs:
-      temperature: 0
-      top_p: 1
-      seed: 1234
+    model: gemini-3.8-flash
+    credentials: GENAI_GEMINI_KEY
 
   # Preferred Databricks CDM mapping: id -> CDM schema name
   cdm:

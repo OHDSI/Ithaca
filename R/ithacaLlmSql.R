@@ -12,25 +12,13 @@ ithGetCredential <- function(environmentVariable, required = TRUE) {
 }
 
 ithDefaultLlmSettings <- function(role) {
-  if (identical(role, "reasoning")) {
-    list(
-      model = "o3",
-      endpointEnvVar = "GENAI_O3_ENDPOINT",
-      apiKeyEnvVar = "GENAI_API_GPT4_KEY",
-      apiVersion = "2024-12-01-preview"
-    )
-  } else {
-    list(
-      model = "gpt-4o",
-      endpointEnvVar = "GENAI_GPT4O_ENDPOINT",
-      apiKeyEnvVar = "GENAI_API_GPT4_KEY",
-      apiVersion = "2023-03-15-preview",
-      apiArgs = list(temperature = 0, top_p = 1, seed = 1234)
-    )
-  }
+  list(
+    model = "gemini-3.8-flash",
+    credentials = "GENAI_GEMINI_KEY"
+  )
 }
 
-# Builds an Azure OpenAI client from the config's llmReasoning / llmNonReasoning block.
+# Builds a Gemini client from the config's llmReasoning / llmNonReasoning block.
 # Unset fields fall back to the built-in defaults for that role.
 ithGetLlmClientFromConfig <- function(config, role = c("reasoning", "nonReasoning")) {
   role <- match.arg(role)
@@ -39,32 +27,13 @@ ithGetLlmClientFromConfig <- function(config, role = c("reasoning", "nonReasonin
     ithCoalesce(if (role == "reasoning") config$llmReasoning else config$llmNonReasoning, list())
   )
 
-  chatFn <- ellmer::chat_azure_openai
-  chatFormals <- names(formals(chatFn))
-  endpointEnvVar <- as.character(settings$endpointEnvVar[[1]])
-  apiKeyEnvVar <- as.character(settings$apiKeyEnvVar[[1]])
+  credentialsEnvVar <- as.character(settings$credentials[[1]])
+  ithGetCredential(credentialsEnvVar)
 
-  args <- list(
-    endpoint = gsub(
-      "/openai/deployments.*",
-      "",
-      ithGetCredential(endpointEnvVar)
-    ),
+  Helios::chat_jnj_gemini(
     model = as.character(settings$model[[1]]),
-    credentials = function() ithGetCredential(apiKeyEnvVar)
+    credentials = function() ithGetCredential(credentialsEnvVar)
   )
-
-  apiVersion <- as.character(settings$apiVersion[[1]])
-  if ("apiVersion" %in% chatFormals) {
-    args$apiVersion <- apiVersion
-  } else if ("api_version" %in% chatFormals) {
-    args$api_version <- apiVersion
-  }
-  if (length(settings$apiArgs) > 0) {
-    args$api_args <- settings$apiArgs
-  }
-
-  do.call(chatFn, args)
 }
 
 ithResetLlmTurns <- function(llmClient) {

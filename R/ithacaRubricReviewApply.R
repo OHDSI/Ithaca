@@ -416,7 +416,7 @@ ithFindLatestReviewFile <- function(conditionDir, conditionName) {
 #' @param reviewPath Optional path to a review CSV (single condition only). When `NULL`, the latest
 #'   `<condition>_conciseRubricReview_V*.csv` in the condition directory is used.
 #' @param llmClient LLM client used for concept-set inference and SQL regeneration. Defaults
-#'   to the config's `llmReasoning` settings (or the built-in o3 defaults).
+#'   to the config's `llmReasoning` settings (or the built-in Gemini defaults).
 #' @param promptDir Optional prompt folder override. When `NULL`, the config's `promptDir` is used.
 #' @param updateSummary Logical; regenerate the concise rubric summary text.
 #' @param verbose Logical; when `TRUE`, print progress messages.

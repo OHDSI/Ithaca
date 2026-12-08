@@ -9,7 +9,7 @@ source("getRubricsFromConfig.R")
 #were created in a clinically sound way.
 
 #one way to start is to have the llm review the rubrics using
-# source("reviewConciseRubricsFromConfig.R")
+source("reviewConciseRubricsFromConfig.R")
 #it will make suggestions and allow you to make changes easily (TODO)
 
 #Other changes can be made by editing the conciseRubric_VN.csv file
@@ -34,7 +34,7 @@ source("scoreSubjectsMultipleDatabases.R")
 # )
 
 #use to summarize the scoring based on subjects with one or more rules followed
-summarizeRuleCombinationsFromConfig()
+# summarizeRuleCombinationsFromConfig()
 
 #use to compare the designated cohort definitions with the evaluation cohort
 source("testPhenotypeAlgorithmRubricReportMultipleDatabases.R")

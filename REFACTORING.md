@@ -24,7 +24,7 @@ and `REFACTORING.md` when user-facing behavior or workflow steps change.
   - Concept-set string parsing helpers
 
 - `R/ithacaLlmSql.R`
-  - LLM client builders (`o3`, `gpt-4o`)
+  - LLM client builders (`Helios::chat_jnj_gemini`)
   - Structured query helper with retries
   - SQL creation and SQL correction prompt functions
   - Specialty-criteria SQL safeguard: post-generation validation enforces provider join + `specialty_concept_id` filter, with corrective retry when missing
@@ -164,7 +164,7 @@ and `REFACTORING.md` when user-facing behavior or workflow steps change.
   - Adds YAML-driven execution wrappers (`runIthacaWorkflowFromConfig(...)`, `buildRandomOmopCohortFromConfig(...)`).
   - Preferred database configuration now supports Databricks CDM map input (`general.cdm`), with legacy fallback to `other.databaseSpecNames`.
   - Databricks connection details resolve via package function `getDatabricksConnectionDetails()` during config load (environment variables only), and can be overridden by defining a global `getDatabricksConnectionDetails()`.
-  - LLM and embedding credentials resolve from `GENAI_O3_ENDPOINT`, `GENAI_GPT4O_ENDPOINT`, `GENAI_API_GPT4_KEY`, `GENAI_EMBED_ENDPOINT`, and `GENAI_API_EMBED_KEY` environment variables only.
+  - LLM and embedding credentials resolve from `GENAI_GEMINI_KEY`, `GENAI_EMBED_ENDPOINT`, and `GENAI_API_EMBED_KEY` environment variables only.
   - `cohortTablePrefix` now supports auto-derivation of per-CDM cohort table names by appending normalized CDM schema identifiers.
   - Condition specs now support condition-level random cohort source fields (`sourceCohortDefinitionId`, `randomCohortDefinitionId`, `randomSampleFromCohortDefinitionId`, `webapiBaseUrl`) for both inline YAML and CSV-driven runs.
   - Condition specs now support `phenotypeCohortId` as a list of cohort IDs (CSV delimiter list supported) for downstream phenotype-report workflows.

@@ -29,7 +29,7 @@ config is read once; an error in one condition does not stop the others).}
 \verb{<condition>_conciseRubricReview_V*.csv} in the condition directory is used.}
 
 \item{llmClient}{LLM client used for concept-set inference and SQL regeneration. Defaults
-to the config's \code{llmReasoning} settings (or the built-in o3 defaults).}
+to the config's \code{llmReasoning} settings (or the built-in Gemini defaults).}
 
 \item{promptDir}{Optional prompt folder override. When \code{NULL}, the config's \code{promptDir} is used.}
 

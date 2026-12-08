@@ -24,6 +24,26 @@ ithPhenotypeReportFileStem <- function(text) {
   gsub("[^A-Za-z0-9_-]", "_", text)
 }
 
+# Points subtracted by the fixed AE1 rule in the latest concise rubric; NA when unavailable.
+ithReadConciseRubricZeroOccurrencePenalty <- function(outputDirectory, conditionName) {
+  tryCatch({
+    version <- ithFindLatestVersion(
+      file.path(outputDirectory, conditionName),
+      paste0(conditionName, "_conciseRubric.csv")
+    )
+    if (is.null(version)) {
+      return(NA_real_)
+    }
+    rubric <- utils::read.csv(
+      file.path(outputDirectory, conditionName, version),
+      stringsAsFactors = FALSE, check.names = FALSE
+    )
+    score <- suppressWarnings(as.numeric(rubric$score[toupper(trimws(rubric$ruleId)) == ithAe1RuleId]))
+    score <- score[!is.na(score)]
+    if (length(score) == 0L) NA_real_ else abs(score[[1]])
+  }, error = function(e) NA_real_)
+}
+
 # Saves one condition/analysis report file pair (rds + csv) under scoring/<conditionName>.
 ithSavePhenotypeConditionReport <- function(rows, outputDirectory, conditionName, testCondition, analysisName, verbose = TRUE) {
   scoringDirectory <- file.path(outputDirectory, "scoring", conditionName)
@@ -375,6 +395,8 @@ ithRunPhenotypeReportConditionDatabase <- function(database,
     )
   }
 
+  zeroOccurrencePenalty <- ithReadConciseRubricZeroOccurrencePenalty(outputDirectory, conditionName)
+
   lapply(phenotypeCohortIds, function(phenotypeCohortId) {
     reportRunDateTime <- format(Sys.time(), "%Y%m%d%H%M%S")
     reportStatus <- "ok"
@@ -447,6 +469,12 @@ ithRunPhenotypeReportConditionDatabase <- function(database,
     report$evaluationCohortFile <- evaluationCohortFile
     report$fullScoringFile <- if (is.null(adjustedScoringFile)) NA_character_ else adjustedScoringFile
     report$adjustedSumCohortScoresFile <- adjustedSumCohortScoresFile
+    report$zeroOccurrencePenalty <- zeroOccurrencePenalty
+    if ("dxRuleScoreAdjustment" %in% names(report)) {
+      columnNames <- setdiff(names(report), "zeroOccurrencePenalty")
+      insertAfter <- match("dxRuleScoreAdjustment", columnNames)
+      report <- report[, append(columnNames, "zeroOccurrencePenalty", after = insertAfter), drop = FALSE]
+    }
 
     supportFileStem <- paste0(
       ithPhenotypeReportFileStem(phenotype), "_",
