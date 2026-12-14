@@ -1,0 +1,33 @@
+Package: Helios
+Type: Package
+Title: Harnessing Embeddings, LLMs, and Intelligent Orchestrated Systems
+Version: 1.1.0
+Date: 2026-12-08
+Authors@R: c(
+  person("Martijn", "Schuemie", , "schuemie@ohdsi.org", role = c("aut", "cre")),
+  person("Observational Health Data Science and Informatics", role = c("cph"))
+  )
+Maintainer: Martijn Schuemie <schuemie@ohdsi.org>
+Description: Various functions for generative AI.
+License: Apache License 2.0
+URL: https://sourcecode.jnj.com/projects/ITX-ASJ/repos/helios/browse
+Depends:
+	R (>= 4.1.0)
+Imports:
+  dplyr,
+  httr,
+  httr2,
+  keyring,
+  jsonlite,
+  xml2,
+  SqlRender,
+  S7,
+  ellmer (>= 0.5.0)
+Suggests:
+  duckdb,
+  DatabaseConnector,
+  knitr
+VignetteBuilder: knitr
+Roxygen: list(markdown = TRUE)
+Encoding: UTF-8
+Config/roxygen2/version: 8.1.1
