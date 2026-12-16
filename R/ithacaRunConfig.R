@@ -292,27 +292,139 @@ ithResolveDatabaseSpecsFromConfig <- function(databaseSpecNames,
       stop("Database spec object not found in environment: ", specName)
     }
 
-    get(specName, envir = envir, inherits = TRUE)
+    database <- get(specName, envir = envir, inherits = TRUE)
+    requiredFields <- c("connectionDetails", "cdmDatabaseSchema")
+    missingFields <- requiredFields[!vapply(requiredFields, function(field) {
+      !is.null(database[[field]]) && length(database[[field]]) > 0
+    }, logical(1))]
+    if (length(missingFields) > 0) {
+      stop(
+        "Database spec object '", specName, "' is missing required field(s): ",
+        paste(missingFields, collapse = ", "),
+        ". Define it with DatabaseConnector::createConnectionDetails() and a CDM schema."
+      )
+    }
+    database
   })
 
   names(resolved) <- databaseSpecNames
   resolved
 }
 
+ithCreateDatabaseFromConfig <- function(databaseConfig, config) {
+  if (!is.list(databaseConfig)) {
+    stop("general.database must be a list")
+  }
+
+  databaseId <- as.character(ithCoalesce(databaseConfig$databaseId, "localDatabase")[[1]])
+  dbms <- as.character(ithCoalesce(databaseConfig$dbms, "postgresql")[[1]])
+  cdmSchema <- as.character(ithCoalesce(databaseConfig$cdmDatabaseSchema, "")[[1]])
+  workSchema <- as.character(ithCoalesce(databaseConfig$workDatabaseSchema, cdmSchema)[[1]])
+  vocabSchema <- as.character(ithCoalesce(databaseConfig$vocabDatabaseSchema, cdmSchema)[[1]])
+
+  required <- c(
+    databaseId = databaseId,
+    dbms = dbms,
+    cdmDatabaseSchema = cdmSchema,
+    workDatabaseSchema = workSchema,
+    vocabDatabaseSchema = vocabSchema
+  )
+  missing <- names(required)[!nzchar(required)]
+  if (length(missing) > 0) {
+    stop("general.database is missing required value(s): ", paste(missing, collapse = ", "))
+  }
+
+  readConfiguredEnv <- function(envField, label, required = TRUE) {
+    envName <- as.character(ithCoalesce(databaseConfig[[envField]], "")[[1]])
+    if (!nzchar(envName)) {
+      if (required) {
+        stop("general.database.", envField, " must name an environment variable for ", label)
+      }
+      return("")
+    }
+    value <- trimws(Sys.getenv(envName, unset = ""))
+    if (required && !nzchar(value)) {
+      stop("Environment variable ", envName, " is empty; required for ", label)
+    }
+    value
+  }
+
+  connectionArgs <- list(
+    dbms = dbms,
+    server = readConfiguredEnv("serverEnvVar", "database server"),
+    user = readConfiguredEnv("userEnvVar", "database user"),
+    password = readConfiguredEnv("passwordEnvVar", "database password")
+  )
+  port <- readConfiguredEnv("portEnvVar", "database port", required = FALSE)
+  if (nzchar(port)) {
+    connectionArgs$port <- as.integer(port)
+  }
+  driverPath <- readConfiguredEnv("pathToDriverEnvVar", "JDBC driver path", required = FALSE)
+  if (nzchar(driverPath)) {
+    connectionArgs$pathToDriver <- driverPath
+  }
+  if (!is.null(databaseConfig$extraSettings)) {
+    connectionArgs$extraSettings <- databaseConfig$extraSettings
+  }
+
+  connectionDetails <- do.call(DatabaseConnector::createConnectionDetails, connectionArgs)
+  cohortPrefix <- as.character(ithCoalesce(config$cohortTablePrefix, "cohort")[[1]])
+
+  database <- list(
+    platform = dbms,
+    databaseId = databaseId,
+    cdm = cdmSchema,
+    cdmDatabaseSchema = cdmSchema,
+    vocabDatabaseSchema = vocabSchema,
+    scratchSchema = workSchema,
+    workDatabaseSchema = workSchema,
+    cohortDatabaseSchema = workSchema,
+    connectionDetailsList = connectionArgs,
+    connectionDetails = connectionDetails,
+    cohortTable = ithBuildCohortTableNameFromPrefix(cohortPrefix, cdmSchema)
+  )
+  class(database) <- "cdmSettings"
+  database
+}
+
 ithResolveDatabasesFromConfig <- function(config,
                                           envir = .GlobalEnv) {
+  resolved <- list()
+
+  if (!is.null(config$database)) {
+    configured <- ithCreateDatabaseFromConfig(config$database, config)
+    resolved[[configured$databaseId]] <- configured
+  }
+
   if (!is.null(config$cdm) && length(config$cdm) > 0) {
-    return(buildDatabaseList(config))
+    databricks <- buildDatabaseList(config)
+    duplicateIds <- intersect(names(resolved), names(databricks))
+    if (length(duplicateIds) > 0) {
+      stop("Duplicate database IDs are configured: ", paste(duplicateIds, collapse = ", "))
+    }
+    resolved <- c(resolved, databricks)
   }
 
   if (!is.null(config$databaseSpecNames) && length(config$databaseSpecNames) > 0) {
-    return(ithResolveDatabaseSpecsFromConfig(
+    namedSpecs <- ithResolveDatabaseSpecsFromConfig(
       databaseSpecNames = as.character(config$databaseSpecNames),
       envir = envir
-    ))
+    )
+    duplicateIds <- intersect(names(resolved), names(namedSpecs))
+    if (length(duplicateIds) > 0) {
+      stop(
+        "Duplicate database IDs are configured across general.database, general.cdm, and other.databaseSpecNames: ",
+        paste(duplicateIds, collapse = ", ")
+      )
+    }
+    resolved <- c(resolved, namedSpecs)
   }
 
-  stop("Config must define either general.cdm mappings or other.databaseSpecNames")
+  if (length(resolved) > 0) {
+    return(resolved)
+  }
+
+  stop("Config must define at least one database under general.database, general.cdm, or other.databaseSpecNames")
 }
 
 ithParseIntegerVectorCsvCell <- function(cellValue) {
@@ -1017,10 +1129,11 @@ ithCheckAdjustableRules <- function(conditionDir,
 ithReadIthacaWorkflowConfig <- function(configPath) {
   merged <- ithReadIthacaConditionConfig(configPath)
 
+  hasConfiguredDatabase <- !is.null(merged$database)
   hasCdm <- !is.null(merged$cdm) && length(merged$cdm) > 0
   hasDatabaseSpecNames <- !is.null(merged$databaseSpecNames) && length(merged$databaseSpecNames) > 0
-  if (!hasCdm && !hasDatabaseSpecNames) {
-    stop("Config must define at least one database under general.cdm or other.databaseSpecNames")
+  if (!hasConfiguredDatabase && !hasCdm && !hasDatabaseSpecNames) {
+    stop("Config must define at least one database under general.database, general.cdm, or other.databaseSpecNames")
   }
 
   if (hasCdm) {

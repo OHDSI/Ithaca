@@ -1,4 +1,4 @@
-devtools::load_all("E:/Ithaca")
+devtools::load_all("/Users/joelswerdel/Documents/Ithaca")
 
 message(Sys.time())
 

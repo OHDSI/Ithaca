@@ -24,7 +24,112 @@ ithInitializeConceptSetLibrary <- function(outputDirectory,
   invisible(libraryPath)
 }
 
-ithGetEmbeddingVectorsInternal <- function(text, reportTime = TRUE, silent = FALSE) {
+ithGetEmbeddingVectorsFromConfig <- function(text,
+                                             embeddingConfig = NULL,
+                                             reportTime = TRUE,
+                                             silent = FALSE) {
+  settings <- modifyList(
+    list(
+      provider = "legacy",
+      model = "",
+      baseUrl = "",
+      credentials = ""
+    ),
+    if (is.list(embeddingConfig)) embeddingConfig else list()
+  )
+  provider <- tolower(trimws(as.character(settings$provider[[1]])))
+  inputs <- as.character(text)
+  startTime <- Sys.time()
+  vectors <- vector("list", length(inputs))
+
+  if (identical(provider, "openai")) {
+    model <- trimws(as.character(settings$model[[1]]))
+    baseUrl <- trimws(as.character(settings$baseUrl[[1]]))
+    credentialsEnvVar <- trimws(as.character(settings$credentials[[1]]))
+    if (!nzchar(model)) {
+      stop("embedding.model must be set when embedding.provider is 'openai'.")
+    }
+    if (!nzchar(baseUrl)) {
+      baseUrl <- "https://api.openai.com/v1"
+    }
+    if (!nzchar(credentialsEnvVar)) {
+      credentialsEnvVar <- "OPENAI_API_KEY"
+    }
+    endpoint <- paste0(sub("/+$", "", baseUrl), "/embeddings")
+    apiKey <- ithGetCredential(credentialsEnvVar)
+
+    for (up in seq_along(inputs)) {
+      payload <- jsonlite::toJSON(
+        list(model = model, input = inputs[[up]]),
+        auto_unbox = TRUE
+      )
+      response <- httr::RETRY(
+        "POST",
+        url = endpoint,
+        body = payload,
+        httr::add_headers(
+          "Content-Type" = "application/json",
+          "Authorization" = paste("Bearer", apiKey)
+        ),
+        times = 3,
+        pauseBase = 1
+      )
+      httr::stop_for_status(response)
+      parsed <- jsonlite::fromJSON(
+        httr::content(response, "text", encoding = "UTF-8"),
+        simplifyVector = FALSE
+      )
+      if (is.null(parsed$data) || length(parsed$data) == 0L || is.null(parsed$data[[1]]$embedding)) {
+        stop("OpenAI embeddings response did not contain data[[1]]$embedding.")
+      }
+      vectors[[up]] <- as.numeric(unlist(parsed$data[[1]]$embedding, use.names = FALSE))
+    }
+  } else {
+    if (identical(provider, "gemini")) {
+      stop("The configured embedding provider 'gemini' is not supported by the legacy endpoint path; configure an embedding endpoint or use provider: openai.")
+    }
+    endpoint <- ithGetCredential("GENAI_EMBED_ENDPOINT")
+    apiKey <- ithGetCredential("GENAI_API_EMBED_KEY")
+    for (up in seq_along(inputs)) {
+      payload <- jsonlite::toJSON(list(input = inputs[[up]]), auto_unbox = TRUE)
+      response <- httr::RETRY(
+        "POST",
+        url = endpoint,
+        body = payload,
+        httr::add_headers(
+          "Content-Type" = "application/json",
+          "api-key" = apiKey
+        ),
+        times = 3,
+        pauseBase = 1
+      )
+      httr::stop_for_status(response)
+      parsed <- jsonlite::fromJSON(
+        httr::content(response, "text", encoding = "UTF-8"),
+        simplifyVector = FALSE
+      )
+      if (is.null(parsed$data) || length(parsed$data) == 0L || is.null(parsed$data[[1]]$embedding)) {
+        stop("Embedding endpoint response did not contain data[[1]]$embedding.")
+      }
+      vectors[[up]] <- as.numeric(unlist(parsed$data[[1]]$embedding, use.names = FALSE))
+    }
+  }
+
+  if (reportTime && !silent) {
+    message("Embedding generation took: ", round(as.numeric(Sys.time() - startTime, units = "secs"), 2), " sec")
+  }
+
+  vectors
+}
+
+ithGetEmbeddingVectorsInternal <- function(text,
+                                           embeddingConfig = NULL,
+                                           reportTime = TRUE,
+                                           silent = FALSE) {
+  if (!is.null(embeddingConfig)) {
+    return(ithGetEmbeddingVectorsFromConfig(text, embeddingConfig, reportTime, silent))
+  }
+
   if (exists("getEmbeddingVectors", mode = "function", inherits = TRUE)) {
     return(get("getEmbeddingVectors", mode = "function", inherits = TRUE)(
       text = text,
@@ -51,8 +156,9 @@ ithGetEmbeddingVectorsInternal <- function(text, reportTime = TRUE, silent = FAL
       pauseBase = 1
     )
 
-    parsed <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"))
-    vectors[[up]] <- parsed$data$embedding[[1]]
+    httr::stop_for_status(response)
+    parsed <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"), simplifyVector = FALSE)
+    vectors[[up]] <- as.numeric(unlist(parsed$data[[1]]$embedding, use.names = FALSE))
   }
 
   if (reportTime && !silent) {
@@ -175,6 +281,7 @@ ithUpdateConceptSetLibraryFromJson <- function(libraryPath,
                                                runId = "manualUpdate",
                                                conditionName = NA_character_,
                                                cohortId = NA_integer_,
+                                               embeddingConfig = NULL,
                                                verbose = TRUE) {
   if (is.null(csName) || !nzchar(as.character(csName[[1]]))) {
     stop("csName must be a non-empty string")
@@ -238,7 +345,7 @@ ithUpdateConceptSetLibraryFromJson <- function(libraryPath,
   }
 
   embeddingVec <- tryCatch(
-    ithGetEmbeddingVectorsInternal(tolower(resolvedCleanName), reportTime = FALSE, silent = TRUE)[[1]],
+    ithGetEmbeddingVectorsInternal(tolower(resolvedCleanName), embeddingConfig = embeddingConfig, reportTime = FALSE, silent = TRUE)[[1]],
     error = function(e) {
       ithMaybeMessage(
         verbose,
@@ -1013,6 +1120,7 @@ ithMatchConceptSets <- function(neededNames,
                                 includeHecateCandidates = FALSE,
                                 useLlmAdjudication = TRUE,
                                 llmClient = NULL,
+                                embeddingConfig = NULL,
                                 llmTopCandidates = 25,
                                 llmAmbiguityMinScore = NULL,
                                 llmAmbiguityMaxScore = NULL,
@@ -1070,6 +1178,7 @@ ithMatchConceptSets <- function(neededNames,
       includeHecateCandidates = FALSE,
       useLlmAdjudication = FALSE,
       llmClient = NULL,
+      embeddingConfig = embeddingConfig,
       llmTopCandidates = llmTopCandidates,
       llmAmbiguityMinScore = llmAmbiguityMinScore,
       llmAmbiguityMaxScore = llmAmbiguityMaxScore,
@@ -1098,6 +1207,7 @@ ithMatchConceptSets <- function(neededNames,
       includeHecateCandidates = TRUE,
       useLlmAdjudication = TRUE,
       llmClient = llmClient,
+      embeddingConfig = embeddingConfig,
       llmTopCandidates = llmTopCandidates,
       llmAmbiguityMinScore = llmAmbiguityMinScore,
       llmAmbiguityMaxScore = llmAmbiguityMaxScore,
@@ -1337,7 +1447,7 @@ ithMatchConceptSets <- function(neededNames,
     }
 
     targetVec <- tryCatch(
-      ithGetEmbeddingVectorsInternal(targetCore, reportTime = FALSE, silent = TRUE)[[1]],
+      ithGetEmbeddingVectorsInternal(targetCore, embeddingConfig = embeddingConfig, reportTime = FALSE, silent = TRUE)[[1]],
       error = function(e) {
         ithMaybeMessage(
           verbose,
@@ -1716,6 +1826,7 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
   emptyConceptSet <- match.arg(as.character(emptyConceptSet[[1]]), c("placeholder", "stop"))
   emptyConceptSetFallback <- isTRUE(emptyConceptSetFallback)
   rebuildEmptyConceptSets <- isTRUE(rebuildEmptyConceptSets)
+  embeddingConfig <- if (is.list(llmConfig)) llmConfig$embedding else NULL
 
   conceptSetWorkers <- max(1L, as.integer(ithCoalesce(conceptSetWorkers, 1L)[[1]]))
   if (is.null(conceptSetFolder) || length(conceptSetFolder) == 0L || !nzchar(as.character(conceptSetFolder[[1]]))) {
@@ -1797,7 +1908,7 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
     }
 
     embeddingVec <- tryCatch(
-      ithGetEmbeddingVectorsInternal(tolower(as.character(cleanName)), reportTime = FALSE, silent = TRUE)[[1]],
+      ithGetEmbeddingVectorsInternal(tolower(as.character(cleanName)), embeddingConfig = embeddingConfig, reportTime = FALSE, silent = TRUE)[[1]],
       error = function(e) {
         ithMaybeMessage(
           verbose,
@@ -2031,6 +2142,7 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
           conditionName = condition$testCondition,
           libraryPath = conceptLibrarySourcePath,
           llmClient = llmClientReasoning,
+          embeddingConfig = embeddingConfig,
           additionalInformation = ithCoalesce(condition$additionalInformation, ""),
           cohortId = conditionRandomCohortDefinitionId,
           runId = runId,
@@ -2082,6 +2194,7 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
           includeHecateCandidates = TRUE,
           useLlmAdjudication = useLlmAdjudication,
           llmClient = llmClientNonReasoning,
+          embeddingConfig = embeddingConfig,
           llmTopCandidates = llmTopCandidates,
           llmAmbiguityMinScore = llmAmbiguityMinScore,
           llmAmbiguityMaxScore = llmAmbiguityMaxScore,
@@ -2216,11 +2329,18 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
     missingNames <- setdiff(neededNames, matchedNames)
     ithMaybeMessage(verbose, "Matched ", length(matchedNames), " concept set(s); creating ", length(missingNames), " missing concept set(s).")
 
-    for (nameUp in if (createMissing) missingNames else character()) {
-      if (!is.null(aliasMap[[nameUp]])) {
-        next
-      }
-      ithMaybeMessage(verbose, "Creating concept set: ", nameUp)
+    namesToCreate <- if (createMissing) {
+      missingNames[!vapply(missingNames, function(nameUp) !is.null(aliasMap[[nameUp]]), logical(1))]
+    } else {
+      character()
+    }
+
+    for (nameIndex in seq_along(namesToCreate)) {
+      nameUp <- namesToCreate[[nameIndex]]
+      ithMaybeMessage(
+        verbose,
+        "Creating concept set ", nameIndex, "/", length(namesToCreate), ": ", nameUp
+      )
       csDirectory <- conceptSetBuildDirectory(conditionDir, nameUp)
       startedAt <- Sys.time()
       built <- buildOne(nameUp, csDirectory)
@@ -2263,6 +2383,7 @@ ithCreateRubricConceptSets <- function(conditionSpecs,
         includeHecateCandidates = TRUE,
         useLlmAdjudication = useLlmAdjudication,
         llmClient = llmClientNonReasoning,
+        embeddingConfig = embeddingConfig,
         llmTopCandidates = llmTopCandidates,
         llmAmbiguityMinScore = llmAmbiguityMinScore,
         llmAmbiguityMaxScore = llmAmbiguityMaxScore,
@@ -2660,7 +2781,8 @@ ithSelectLibraryConceptSet <- function(pluginName,
 
 resolveConceptSet <- function(conceptSet,
                               connectionDetails,
-                              cdmDatabaseSchema) {
+                              cdmDatabaseSchema,
+                              vocabDatabaseSchema = cdmDatabaseSchema) {
   connection <- suppressMessages(DatabaseConnector::connect(connectionDetails = connectionDetails))
   on.exit(DatabaseConnector::disconnect(connection))
 
@@ -2672,7 +2794,7 @@ resolveConceptSet <- function(conceptSet,
   )
 
   sql <- CirceR::buildConceptSetQuery(json_txt)
-  sql <- SqlRender::render(sql = sql, vocabulary_database_schema = cdmDatabaseSchema)
+  sql <- SqlRender::render(sql = sql, vocabulary_database_schema = vocabDatabaseSchema)
   sql <- SqlRender::translate(sql, targetDialect = connectionDetails$dbms)
   conceptIdList <- DatabaseConnector::querySql(
     connection = connection,
@@ -2688,6 +2810,7 @@ ithResolveConceptSetPluginDetails <- function(pluginName,
                                               conceptSetJsonLibrary,
                                               database) {
   fallback <- "36433327"
+  vocabSchema <- as.character(ithCoalesce(database$vocabDatabaseSchema, database$cdmDatabaseSchema)[[1]])
 
   selection <- ithSelectLibraryConceptSet(pluginName, matchedConceptSets, conceptSetJsonLibrary)
   if (!identical(selection$status, "selected")) {
@@ -2711,7 +2834,7 @@ ithResolveConceptSetPluginDetails <- function(pluginName,
       tryCatch({
         conceptSetSql <- CirceR::buildConceptSetQuery(conceptSetJsonText)
         schemaParameters <- list(
-          vocabulary_database_schema = database$cdmDatabaseSchema,
+          vocabulary_database_schema = vocabSchema,
           cdm_database_schema = database$cdmDatabaseSchema,
           cdmDatabaseSchema = database$cdmDatabaseSchema
         )
@@ -2755,7 +2878,8 @@ ithResolveConceptSetPluginDetails <- function(pluginName,
         resolveConceptSet(
           conceptSet = conceptSetInput,
           connectionDetails = database$connectionDetails,
-          cdmDatabaseSchema = database$cdmDatabaseSchema
+          cdmDatabaseSchema = database$cdmDatabaseSchema,
+          vocabDatabaseSchema = vocabSchema
         ),
         error = function(e) e
       )

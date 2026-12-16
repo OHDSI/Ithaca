@@ -441,6 +441,7 @@ ithEnsureAe1ConceptSetInLibrary <- function(conditionName,
                                             cohortId = NA_integer_,
                                             runId = NA_character_,
                                             artifactDirectory = NULL,
+                                            embeddingConfig = NULL,
                                             verbose = TRUE) {
   name <- tolower(ithAe1ConceptSetName(conditionName))
   if (!file.exists(libraryPath)) {
@@ -463,7 +464,7 @@ ithEnsureAe1ConceptSetInLibrary <- function(conditionName,
   }
   cleanName <- gsub("_", " ", name)
   embedding <- tryCatch(
-    ithGetEmbeddingVectorsInternal(tolower(cleanName), reportTime = FALSE, silent = TRUE)[[1]],
+    ithGetEmbeddingVectorsInternal(tolower(cleanName), embeddingConfig = embeddingConfig, reportTime = FALSE, silent = TRUE)[[1]],
     error = function(e) NULL
   )
   if (is.null(embedding) || !is.numeric(embedding) || length(embedding) <= 1L || any(!is.finite(embedding))) {

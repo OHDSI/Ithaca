@@ -41,4 +41,4 @@ URL: https://ohdsi.github.io/Ithaca, https://github.com/OHDSI/Ithaca
 BugReports: https://github.com/OHDSI/Ithaca/issues
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

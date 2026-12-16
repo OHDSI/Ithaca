@@ -826,7 +826,8 @@ ithCreateRubrics <- function(conditionSpecs,
                                libraryHintTopCandidates = 5,
                                useExistingRubric = FALSE,
                                verbose = TRUE,
-                               rubricResponseAttempts = 3) {
+                               rubricResponseAttempts = 3,
+                               sqlLlmClientFactory = NULL) {
   ithMaybeMessage(verbose, "Starting rubric creation for ", length(conditionSpecs), " condition(s).")
   if (is.null(rubricTemplates)) {
     rubricTemplates <- ithDefaultRubricTemplates()
@@ -1043,7 +1044,7 @@ ithCreateRubrics <- function(conditionSpecs,
       llmClient = llmClient,
       promptDir = promptDir,
       verbose = verbose,
-      sqlLlmClientFactory = function() ithGetLlmClientFromConfig(list(), "reasoning"),
+      sqlLlmClientFactory = if (is.null(sqlLlmClientFactory)) function() llmClient else sqlLlmClientFactory,
       existingShortRubric = shortRubricSeed,
       checkpointCallback = checkpointUpdater
     )

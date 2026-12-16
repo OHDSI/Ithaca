@@ -169,7 +169,7 @@ directory on purpose, pass an absolute path, for example
 
 `config.yaml` is organized into sections:
 
-- `general`: parameters shared by many functions (paths, LLM clients, databases via `cdm`, `conditionSpecs`, `dxCriteria`).
+- `general`: parameters shared by many functions (paths, LLM clients, databases via `database` or `cdm`, `conditionSpecs`, `dxCriteria`).
 - `rubricDevelopment`: creating, reviewing, and editing rubrics.
 - `conceptSetBuilding`: concept set creation and library matching (including LLM adjudication).
 - `randomCohort`: random comparison cohort settings.
@@ -191,8 +191,13 @@ Old layout (still accepted):
 
 Database configuration options:
 
-- Preferred: `general.cdm` as a named map (`databaseId: cdm_schema_name`) for Databricks-backed runs.
-- Legacy fallback: `other.databaseSpecNames` as object names in the R environment.
+- Direct generic connection: `general.database`, which constructs a
+  `DatabaseConnector::createConnectionDetails()` object from environment-variable names.
+- Databricks: `general.cdm` as a named map (`databaseId: cdm_schema_name`).
+- Generic DBMS, including PostgreSQL: `other.databaseSpecNames` as names of R objects containing
+  `connectionDetails` and `cdmDatabaseSchema`. The connection details should be created with
+  `DatabaseConnector::createConnectionDetails()`.
+- These forms may be configured together; database IDs must be unique.
 
 For Databricks `general.cdm` usage, set environment variables:
 
@@ -204,13 +209,25 @@ For Databricks `general.cdm` usage, set environment variables:
 For LLM and embedding clients, set:
 
 - `GENAI_GEMINI_KEY`
-- `GENAI_EMBED_ENDPOINT`
-- `GENAI_API_EMBED_KEY`
+- `OPENAI_API_KEY` when `general.llmReasoning.provider` or `general.llmNonReasoning.provider` is `openai`
+- `OPENAI_API_KEY` when `general.embedding.provider` is `openai`
+- `GENAI_EMBED_ENDPOINT` and `GENAI_API_EMBED_KEY` only when using the legacy embedding endpoint
 
 All credentials are read from system environment variables only.
 
-Config-driven runs now call package function `getDatabricksConnectionDetails()`
-during config loading. By default it resolves:
+The LLM blocks support `provider: gemini` (the default) and `provider: openai`.
+For OpenAI through ellmer, set `model` to a model available to your API account and
+set `credentials: OPENAI_API_KEY`; the value of `credentials` is the environment-variable
+name, not the API key itself.
+
+Concept-set matching uses the separate `general.embedding` block. For OpenAI, configure
+`provider: openai`, an embeddings model such as `text-embedding-3-small`, and optionally
+`baseUrl: https://api.openai.com/v1`; Ithaca posts to that URL's `/embeddings` endpoint.
+If `general.embedding` is omitted, Ithaca preserves the legacy
+`GENAI_EMBED_ENDPOINT`/`GENAI_API_EMBED_KEY` path.
+
+When `general.cdm` is configured, config-driven runs call package function
+`getDatabricksConnectionDetails()` during config loading. By default it resolves:
 - `password/token`: `DATABRICKS_TOKEN`
 - `host`: `DATABRICKS_HOST`
 - `httpPath`: `DATABRICKS_HTTP_PATH`

@@ -44,18 +44,44 @@ general:
     # worker runs one job (a condition or database) through its own connection, so the warehouse
     # must allow this many concurrent jobs
     cohortGeneration: 1
-  # Gemini clients; credentials names the environment variable holding the API key
+  # LLM clients; provider is "gemini" or "openai" and credentials names the
+  # environment variable holding the API key
   llmReasoning:
+    provider: gemini
     model: gemini-3.8-flash
     credentials: GENAI_GEMINI_KEY
   llmNonReasoning:
+    provider: gemini
     model: gemini-3.8-flash
     credentials: GENAI_GEMINI_KEY
 
+  # Embedding client used for concept-set library matching and ranking.
+  # Set provider to "openai" for OpenAI embeddings. Omit this block to use the legacy
+  # GENAI_EMBED_ENDPOINT / GENAI_API_EMBED_KEY embedding service.
+  embedding:
+    provider: openai
+    model: text-embedding-3-small
+    baseUrl: https://api.openai.com/v1
+    credentials: OPENAI_API_KEY
+
   # Preferred Databricks CDM mapping: id -> CDM schema name
-  cdm:
-    merative_ccae_3909: cdm_merative_ccae_v3909
-    merative_mdcr_3909: cdm_merative_mdcr_v3909
+  # Databricks example:
+  # cdm:
+  #   merative_ccae_3909: cdm_merative_ccae_v3909
+  #   merative_mdcr_3909: cdm_merative_mdcr_v3909
+  cdm: {}
+  # Optional automatically constructed DatabaseConnector connection. Set to a block like this
+  # for PostgreSQL or another supported DBMS; credentials remain in environment variables.
+  # database:
+  #   databaseId: localPostgres
+  #   dbms: postgresql
+  #   serverEnvVar: LOCAL_POSTGRES_SERVER
+  #   userEnvVar: LOCAL_POSTGRES_USER
+  #   passwordEnvVar: LOCAL_POSTGRES_PASSWORD
+  #   cdmDatabaseSchema: omop
+  #   vocabDatabaseSchema: vocab
+  #   workDatabaseSchema: omop
+  database: null
   # Optional per-database version label for runIthacaPipeline(); a change reruns that database.
   # The CDM schema name (e.g. its _v3909 suffix) is already tracked, so this is rarely needed.
   # databaseVersion:
@@ -296,6 +322,22 @@ dataDrivenScoring:
 other:
   # Optional cohort definition set (data frame/list with cohortId, cohortName, sql)
   cohortDefinitionSet: null
-  # Legacy fallback: names of database spec objects to resolve from the R environment
+  # Generic DatabaseConnector specs, including PostgreSQL or any other supported DBMS.
+  # Each named R object must contain connectionDetails and cdmDatabaseSchema; it may also
+  # contain workDatabaseSchema/cohortDatabaseSchema and databaseId.
+  # Example R setup:
+  # LOCAL_POSTGRES_DBSpec <- list(
+  #   databaseId = "localPostgres",
+  #   cdmDatabaseSchema = "cdm",
+  #   workDatabaseSchema = "ithaca_work",
+  #   connectionDetails = DatabaseConnector::createConnectionDetails(
+  #     dbms = "postgresql",
+  #     server = Sys.getenv("LOCAL_POSTGRES_SERVER"),
+  #     user = Sys.getenv("LOCAL_POSTGRES_USER"),
+  #     password = Sys.getenv("LOCAL_POSTGRES_PASSWORD")
+  #   )
+  # )
+  #
+  # Names of database spec objects to resolve from the R environment:
   # databaseSpecNames:
-  #   - CCAE_OHDA_DBSpec
+  #   - LOCAL_POSTGRES_DBSpec

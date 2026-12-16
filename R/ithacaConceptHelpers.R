@@ -58,6 +58,7 @@ ithVectorSearchAtc <- function(term,
 }
 
 ithCreateJsonForConceptsPlusDescendants <- function(conceptIds, database) {
+  vocabSchema <- as.character(ithCoalesce(database$vocabDatabaseSchema, database$cdmDatabaseSchema)[[1]])
   sql <- "
 SELECT concept_id,
   concept_name,
@@ -72,7 +73,7 @@ WHERE concept_id IN (@conceptIds)
 
   sql <- SqlRender::render(
     sql,
-    vocab_schema = database$cdmDatabaseSchema,
+    vocab_schema = vocabSchema,
     conceptIds = paste(conceptIds, collapse = ",")
   )
   sql <- SqlRender::translate(sql, targetDialect = database$connectionDetails$dbms)
@@ -160,7 +161,7 @@ ithGetConceptSet <- function(conceptName,
             clinicalDefinition = phenelopeAdditionalInformation,
             llmClient = llmClient,
             connectionDetails = database$connectionDetails,
-            vocabDatabaseSchema = database$cdmDatabaseSchema,
+            vocabDatabaseSchema = as.character(ithCoalesce(database$vocabDatabaseSchema, database$cdmDatabaseSchema)[[1]]),
             conceptAdjudicator = Phenelope::DefaultConceptAdjudicator$new(batchSize = 100, nForQuickScreen = 1000),
             conceptRecommender = Phenelope::HecateConceptRecommender$new(minCount = 0),
             batchSize = 100,

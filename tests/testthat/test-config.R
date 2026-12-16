@@ -180,6 +180,7 @@ test_that("the shipped template is valid and loads", {
 
   expect_true(length(config$conditionSpecs) >= 1L)
   expect_true(length(config$dxCriteria) >= 1L)
+  expect_equal(config$llmReasoning$provider, "gemini")
   expect_equal(config$llmReasoning$model, "gemini-3.8-flash")
   expect_equal(config$llmNonReasoning$credentials, "GENAI_GEMINI_KEY")
 })

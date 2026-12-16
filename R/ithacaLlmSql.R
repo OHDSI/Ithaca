@@ -13,12 +13,15 @@ ithGetCredential <- function(environmentVariable, required = TRUE) {
 
 ithDefaultLlmSettings <- function(role) {
   list(
+    provider = "gemini",
     model = "gemini-3.8-flash",
     credentials = "GENAI_GEMINI_KEY"
   )
 }
 
-# Builds a Gemini client from the config's llmReasoning / llmNonReasoning block.
+# Builds an ellmer-compatible client from the config's llmReasoning /
+# llmNonReasoning block. Gemini remains the default for backwards compatibility;
+# set provider: openai to use ellmer::chat_openai().
 # Unset fields fall back to the built-in defaults for that role.
 ithGetLlmClientFromConfig <- function(config, role = c("reasoning", "nonReasoning")) {
   role <- match.arg(role)
@@ -30,9 +33,21 @@ ithGetLlmClientFromConfig <- function(config, role = c("reasoning", "nonReasonin
   credentialsEnvVar <- as.character(settings$credentials[[1]])
   ithGetCredential(credentialsEnvVar)
 
-  Helios::chat_jnj_gemini(
-    model = as.character(settings$model[[1]]),
-    credentials = function() ithGetCredential(credentialsEnvVar)
+  provider <- tolower(as.character(settings$provider[[1]]))
+  model <- as.character(settings$model[[1]])
+  credentials <- function() ithGetCredential(credentialsEnvVar)
+
+  if (provider == "openai") {
+    return(ellmer::chat_openai(model = model, credentials = credentials))
+  }
+
+  if (provider == "gemini") {
+    return(Helios::chat_jnj_gemini(model = model, credentials = credentials))
+  }
+
+  stop(
+    "Unsupported LLM provider '", provider, "'. Use 'gemini' or 'openai'.",
+    call. = FALSE
   )
 }
 

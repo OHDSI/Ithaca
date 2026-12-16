@@ -164,7 +164,7 @@ and `REFACTORING.md` when user-facing behavior or workflow steps change.
   - Adds YAML-driven execution wrappers (`runIthacaWorkflowFromConfig(...)`, `buildRandomOmopCohortFromConfig(...)`).
   - Preferred database configuration now supports Databricks CDM map input (`general.cdm`), with legacy fallback to `other.databaseSpecNames`.
   - Databricks connection details resolve via package function `getDatabricksConnectionDetails()` during config load (environment variables only), and can be overridden by defining a global `getDatabricksConnectionDetails()`.
-  - LLM and embedding credentials resolve from `GENAI_GEMINI_KEY`, `GENAI_EMBED_ENDPOINT`, and `GENAI_API_EMBED_KEY` environment variables only.
+  - LLM and embedding credentials resolve from the configured environment-variable name (including `OPENAI_API_KEY` for the ellmer OpenAI provider), `GENAI_EMBED_ENDPOINT`, and `GENAI_API_EMBED_KEY` only.
   - `cohortTablePrefix` now supports auto-derivation of per-CDM cohort table names by appending normalized CDM schema identifiers.
   - Condition specs now support condition-level random cohort source fields (`sourceCohortDefinitionId`, `randomCohortDefinitionId`, `randomSampleFromCohortDefinitionId`, `webapiBaseUrl`) for both inline YAML and CSV-driven runs.
   - Condition specs now support `phenotypeCohortId` as a list of cohort IDs (CSV delimiter list supported) for downstream phenotype-report workflows.
